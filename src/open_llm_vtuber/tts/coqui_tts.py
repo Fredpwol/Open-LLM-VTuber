@@ -1,9 +1,29 @@
 import os
 from typing import Optional
-from TTS.api import TTS
 from loguru import logger
 import torch
 from .tts_interface import TTSInterface
+
+# Fix for PyTorch 2.6 weights_only issue with CoquiTTS
+def _patch_torch_load():
+    """Patch torch.load to handle CoquiTTS model loading with weights_only=False."""
+    original_load = torch.load
+    
+    def patched_load(f, map_location=None, pickle_module=None, weights_only=None, **kwargs):
+        # If weights_only is not explicitly set, use False for TTS models
+        if weights_only is None:
+            weights_only = False
+        return original_load(f, map_location=map_location, pickle_module=pickle_module, weights_only=weights_only, **kwargs)
+    
+    torch.load = patched_load
+
+# Apply the patch before importing TTS
+_patch_torch_load()
+
+try:
+    from TTS.api import TTS
+except ImportError:
+    TTS = None
 
 
 class TTSEngine(TTSInterface):
@@ -27,6 +47,9 @@ class TTSEngine(TTSInterface):
             language: Language code for multi-lingual models. Default is "en".
             device: Device to run model on ("cuda", "cpu", etc). If None, will auto-detect.
         """
+        if TTS is None:
+            raise RuntimeError("CoquiTTS is not installed. Please install it with: uv add TTS")
+        
         # Auto-detect device if not specified
         if device:
             self.device = device
@@ -34,7 +57,7 @@ class TTSEngine(TTSInterface):
             logger.info("coqui_tts: Using default device")
             self.device = "cuda" if torch.cuda.is_available() else "cpu"
 
-        logger.info(f"coqui_tts: Using device: {device}")
+        logger.info(f"coqui_tts: Using device: {self.device}")
 
         try:
             # Initialize TTS model
@@ -71,7 +94,7 @@ class TTSEngine(TTSInterface):
             output_path = self.generate_cache_file_name(file_name_no_ext, "wav")
 
             # Generate speech based on speaker mode
-            if self.is_multi_speaker and self.speaker_wav:
+            if self.speaker_wav:
                 # Multi-speaker mode with voice cloning
                 self.tts.tts_to_file(
                     text=text,
@@ -101,6 +124,9 @@ class TTSEngine(TTSInterface):
         Returns:
             List of available model names
         """
+        if TTS is None:
+            raise RuntimeError("CoquiTTS is not installed. Please install it with: uv add TTS")
+        
         try:
             return TTS().list_models()
         except Exception as e:

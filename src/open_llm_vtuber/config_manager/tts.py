@@ -479,6 +479,8 @@ class ResembleTTSConfig(I18nMixin):
         ),
         "project_uuid": Description(
             en="Project UUID for Resemble AI TTS", zh="Resemble AI TTS 的项目 UUID"
+        ),
+    }
 class MinimaxTTSConfig(I18nMixin):
     """Configuration for Minimax TTS."""
 
@@ -581,6 +583,7 @@ class TTSConfig(I18nMixin):
         ),
         "resemble_tts": Description(
             en="Configuration for Resemble AI TTS", zh="Resemble AI TTS 配置"
+        ),
         "minimax_tts": Description(
             en="Configuration for Minimax TTS", zh="Minimax TTS 配置"
         ),
